@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Админ панель - Министерство здравоохранения</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f5f5f5;
+            margin: 0;
+            padding: 20px;
+        }
+        .admin-container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #4285F4;
+            padding-bottom: 20px;
+        }
+        .logo {
+            width: 64px;
+            height: auto;
+            margin-bottom: 10px;
+        }
+        h1 {
+            font-size: 16px;
+            margin: 0;
+            line-height: 1.4;
+            color: #333;
+        }
+        .upload-section {
+            border: 2px dashed #4285F4;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            margin: 20px 0;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .upload-section:hover {
+            background: #f8f9ff;
+        }
+        .code-input {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        .code-input input {
+            width: 50px;
+            height: 50px;
+            text-align: center;
+            font-size: 18px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+        }
+        .code-input input:focus {
+            border-color: #4285F4;
+            outline: none;
+        }
+        button {
+            padding: 12px 30px;
+            background-color: #4285F4;
+            border: none;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+            border-radius: 4px;
+            width: 100%;
+            margin: 10px 0;
+        }
+        button:hover {
+            background-color: #357ae8;
+        }
+        .file-list {
+            margin-top: 30px;
+        }
+        .file-item {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 10px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .file-info {
+            flex: 1;
+        }
+        .file-code {
+            font-weight: bold;
+            color: #4285F4;
+        }
+        .file-name {
+            color: #666;
+            font-size: 14px;
+        }
+        .delete-btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .delete-btn:hover {
+            background: #c82333;
+        }
+        .message {
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            text-align: center;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .back-link {
+            text-align: center;
+            margin-top: 20px;
+        }
+        .back-link a {
+            color: #4285F4;
+            text-decoration: none;
+        }
+        .back-link a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-container">
+        <div class="header">
+            <img src="https://i.ibb.co/8DQ4118f/logo.png" alt="Герб" class="logo">
+            <h1>Министерство здравоохранения<br>Республики Узбекистан<br><small>Административная панель</small></h1>
+        </div>
+
+        <div class="upload-section" id="uploadArea">
+            <h3>📎 Загрузка PDF файлов</h3>
+            <p>Нажмите для выбора файла или перетащите PDF сюда</p>
+            <input type="file" id="fileInput" accept=".pdf" style="display: none;">
+        </div>
+
+        <div class="code-input">
+            <input type="text" maxlength="1" id="digit1" placeholder="0">
+            <input type="text" maxlength="1" id="digit2" placeholder="0">
+            <input type="text" maxlength="1" id="digit3" placeholder="0">
+            <input type="text" maxlength="1" id="digit4" placeholder="0">
+        </div>
+
+        <button id="assignCode">Назначить код файлу</button>
+
+        <div id="messageArea"></div>
+
+        <div class="file-list">
+            <h3>Загруженные справки:</h3>
+            <div id="fileList"></div>
+        </div>
+
+        <div class="back-link">
+            <a href="index.html">← Вернуться к проверке справок</a>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+            const fileList = document.getElementById('fileList');
+            const digits = document.querySelectorAll('.code-input input');
+            const assignCodeBtn = document.getElementById('assignCode');
+            const messageArea = document.getElementById('messageArea');
+            
+            let selectedFile = null;
+
+            // Загрузка базы данных
+            function getPDFDatabase() {
+                return JSON.parse(localStorage.getItem('pdfDatabase')) || {};
+            }
+
+            function savePDFDatabase(database) {
+                localStorage.setItem('pdfDatabase', JSON.stringify(database));
+            }
+
+            // Обновление списка файлов
+            function updateFileList() {
+                const database = getPDFDatabase();
+                fileList.innerHTML = '';
+
+                if (Object.keys(database).length === 0) {
+                    fileList.innerHTML = '<p style="text-align: center; color: #666;">Нет загруженных справок</p>';
+                    return;
+                }
+
+                for (const [code, fileData] of Object.entries(database)) {
+                    const fileItem = document.createElement('div');
+                    fileItem.className = 'file-item';
+                    fileItem.innerHTML = `
+                        <div class="file-info">
+                            <div class="file-code">Код: ${code}</div>
+                            <div class="file-name">${fileData.name}</div>
+                        </div>
+                        <button class="delete-btn" data-code="${code}">Удалить</button>
+                    `;
+                    fileList.appendChild(fileItem);
+                }
+
+                // Обработчики удаления
+                document.querySelectorAll('.delete-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        const code = this.getAttribute('data-code');
+                        deleteFile(code);
+                    });
+                });
+            }
+
+            function deleteFile(code) {
+                if (confirm(`Удалить справку с кодом ${code}?`)) {
+                    const database = getPDFDatabase();
+                    delete database[code];
+                    savePDFDatabase(database);
+                    updateFileList();
+                    showMessage(`Справка с кодом ${code} удалена`, 'success');
+                }
+            }
+
+            // Обработчики загрузки файлов
+            uploadArea.addEventListener('click', () => fileInput.click());
+
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.style.background = '#f0f7ff';
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.style.background = '';
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.style.background = '';
+                handleFiles(e.dataTransfer.files);
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                handleFiles(e.target.files);
+            });
+
+            function handleFiles(files) {
+                if (files.length > 0) {
+                    selectedFile = files[0];
+                    if (selectedFile.type === 'application/pdf') {
+                        showMessage(`Файл "${selectedFile.name}" выбран. Введите 4-значный код и нажмите "Назначить код"`, 'success');
+                        digits[0].focus();
+                    } else {
+                        showMessage('Пожалуйста, выбирайте только PDF файлы', 'error');
+                        selectedFile = null;
+                    }
+                }
+            }
+
+            // Назначение кода
+            assignCodeBtn.addEventListener('click', function() {
+                const code = Array.from(digits).map(d => d.value).join('');
+
+                if (!selectedFile) {
+                    showMessage('Сначала выберите PDF файл', 'error');
+                    return;
+                }
+
+                if (code.length !== 4) {
+                    showMessage('Введите все 4 цифры кода', 'error');
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const database = getPDFDatabase();
+
+                    if (database[code]) {
+                        if (!confirm(`Код ${code} уже используется. Перезаписать существующую справку?`)) {
+                            return;
+                        }
+                    }
+
+                    database[code] = {
+                        url: e.target.result,
+                        name: selectedFile.name,
+                        size: selectedFile.size,
+                        date: new Date().toLocaleDateString('ru-RU')
+                    };
+
+                    savePDFDatabase(database);
+
+                    showMessage(`Файл "${selectedFile.name}" успешно сохранен с кодом ${code}`, 'success');
+                    selectedFile = null;
+                    resetInputs();
+                    updateFileList();
+                };
+
+                reader.onerror = function() {
+                    showMessage('Ошибка при чтении файла', 'error');
+                };
+
+                reader.readAsDataURL(selectedFile);
+            });
+
+            function showMessage(message, type) {
+                messageArea.innerHTML = `<div class="message ${type}">${message}</div>`;
+                setTimeout(() => {
+                    messageArea.innerHTML = '';
+                }, 5000);
+            }
+
+            function resetInputs() {
+                digits.forEach(digit => {
+                    digit.value = '';
+                });
+                digits[0].focus();
+            }
+
+            // Автопереход между полями ввода
+            digits.forEach((digit, index) => {
+                digit.addEventListener('input', function(e) {
+                    this.value = this.value.replace(/[^0-9]/g, '');
+                    
+                    if (this.value.length === 1 && index < digits.length - 1) {
+                        digits[index + 1].focus();
+                    }
+                });
+
+                digit.addEventListener('keydown', function(e) {
+                    if (e.key === 'Backspace' && this.value === '' && index > 0) {
+                        digits[index - 1].focus();
+                    }
+                });
+            });
+
+            // Инициализация
+            updateFileList();
+            digits[0].focus();
+        });
+    </script>
+</body>
+</html>
